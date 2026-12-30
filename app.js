@@ -55,9 +55,8 @@ function drawToday(t, times, time) {
   const tiles = el("div", undefined, "tiles");
   times.forEach((at, i) => {
     const tile = el("div", undefined, i === next ? "tile next" : "tile");
-    const value = el("div", at, "v");
-    if (i === next) value.append(el("i", "◀\uFE0E"));
-    tile.append(el("div", t.prayers[i], "k"), value);
+    if (i === next) tile.setAttribute("aria-current", "time");
+    tile.append(el("div", t.prayers[i], "k"), el("div", at, "v"));
     tiles.append(tile);
   });
   return tiles;
@@ -77,7 +76,7 @@ function drawMonth(t, days, start) {
       name.append(cell);
       rows.push(name);
     }
-    const row = el("tr");
+    const row = el("tr", undefined, i ? undefined : "today");
     row.append(el("td", day));
     if (days[date]) row.append(...FIELDS.map((f) => el("td", days[date][f])));
     else {
