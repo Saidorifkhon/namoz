@@ -6,14 +6,14 @@ const $ = (id) => document.getElementById(id);
 const FIELDS = [0, 2, 3, 4, 5]; // 30 kunlik jadvalda quyosh yo'q
 const DAYS = 30;
 const VIEWS = ["today", "month", "settings"];
-// Pastki menyu va sozlama yozuvlari: menyu tartibida, keyin hudud, til va "ertaga".
+// Pastki menyu va sozlama yozuvlari: menyu tartibida, keyin hudud, til, "ertaga", qolgan vaqt va ko'rinish.
 const LABELS = {
-  uz: ["Bugun", "30 kun", "Sozlama", "Hudud", "Til", "ertaga"],
-  cyr: ["Бугун", "30 кун", "Созлама", "Ҳудуд", "Тил", "эртага"],
-  ru: ["Сегодня", "30 дней", "Настройки", "Регион", "Язык", "завтра"],
-  en: ["Today", "30 days", "Settings", "Region", "Language", "tomorrow"],
+  uz: ["Bugun", "30 kun", "Sozlama", "Hudud", "Til", "ertaga", "{} qoldi", "Koʻrinish"],
+  cyr: ["Бугун", "30 кун", "Созлама", "Ҳудуд", "Тил", "эртага", "{} қолди", "Кўриниш"],
+  ru: ["Сегодня", "30 дней", "Настройки", "Регион", "Язык", "завтра", "ещё {}", "Вид"],
+  en: ["Today", "30 days", "Settings", "Region", "Language", "tomorrow", "{} left", "Look"],
 };
-let data, lang, region, drawn, target;
+let data, lang, region, look, drawn, target, scene;
 
 function el(tag, text, className) {
   const node = document.createElement(tag);
@@ -89,26 +89,84 @@ function timeLeft(next) {
     .map((n, i) => String(Math.floor(n)).padStart(i ? 2 : 1, "0")).join(":");
 }
 
+function svg(art, map, className) {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  node.setAttribute("viewBox", `0 0 ${map.width} ${map.height}`);
+  node.setAttribute("aria-hidden", "true");
+  node.setAttribute("class", className);
+  node.innerHTML = art; // faqat map.js chizmalari, times.json matni emas
+  return node;
+}
+
 function drawToday(t, times, date, next) {
   if (!times) return el("p", t.no_day);
-  const tiles = el("div", undefined, "tiles");
+  // Xarita sarlavha bilan pastki menyu orasiga moslanadi; juda past ekranda aylantiriladi.
+  const top = $("date").getBoundingClientRect().bottom + scrollY;
+  const map = layout(Math.min(440, document.documentElement.clientWidth), innerHeight - top - 154, next?.index);
+  const box = el("div", undefined, "map");
+  box.style.width = `${map.width}px`;
+  box.style.height = `${map.height}px`;
+  const nextIndex = next ? next.index : -1;
+  const passed = (i) => !next || next.date !== date || i < nextIndex;
+  const glow = el("div", undefined, "glow"), ball = el("div", undefined, "ball");
+  const stops = times.map((_, i) => stopArt(map, LOOKS[look], i, i === nextIndex, passed(i))).join("");
+  box.append(svg(groundArt(map, LOOKS[look]), map, "ground"), svg("", map, "passed"), glow, svg(stops, map, "stops"));
   times.forEach((at, i) => {
-    const tile = el("div", undefined, "tile");
-    const name = el("div", undefined, "k");
-    const value = el("div", at, "v");
-    name.append(el("span", t.prayers[i]));
-    if (i === next?.index) {
-      tile.className = "tile next";
-      tile.setAttribute("aria-current", "time");
-      const left = el("span", timeLeft(next), "left");
-      left.id = "left";
-      name.append(left);
-      if (next.date !== date) value.replaceChildren(next.at, " ", el("small", LABELS[lang][5]));
+    const isNext = i === nextIndex;
+    const { x, y } = point(map, i + 1);
+    const label = el("div", undefined, `stop${isNext ? " next" : passed(i) ? " past" : ""}`);
+    const name = el("div", t.prayers[i], "k");
+    label.append(name, el("div", isNext ? next.at : at, "v"));
+    if (isNext) {
+      label.setAttribute("aria-current", "time");
+      if (next.date !== date) name.append(`, ${LABELS[lang][5]}`);
+      const left = el("div", undefined, "left");
+      const clock = el("span", timeLeft(next));
+      clock.id = "left";
+      left.append(...LABELS[lang][6].split("{}").flatMap((part, n) => (n ? [clock, part] : [part])));
+      label.append(left);
+      glow.style.left = `${x}px`;
+      glow.style.top = `${y - 34 * map.size}px`;
+      glow.style.width = glow.style.height = `${230 * map.size}px`;
     }
-    tile.append(name, value);
-    tiles.append(tile);
+    box.append(label);
   });
-  return tiles;
+  if (!next) glow.hidden = true;
+  const dots = el("button", undefined, "dots");
+  dots.setAttribute("aria-label", LABELS[lang][7]);
+  dots.append(...Object.keys(LOOKS).map((key) => el("i", undefined, key === look ? "on" : undefined)));
+  dots.onclick = () => changeLook(1);
+  box.append(ball, dots);
+  scene = { map, box, ball, from: next && previous(data.times[data.regions[region].id], date, next) };
+  moveBall();
+  return box;
+}
+
+// Yozuvlar o'lchami ekranga chiqqandan keyin ma'lum bo'ladi.
+function placeLabels() {
+  if (!scene || $("view-today").hidden) return;
+  const { map, box } = scene;
+  const next = target ? target.index : -1;
+  box.querySelectorAll(".stop").forEach((label, i) => {
+    const { x } = point(map, i + 1);
+    const start = LOOKS[look].radius(i, i === next) * SIZES[i] * map.size + 8;
+    const spot = labelSpot(map, LOOKS[look], i, start, label.offsetWidth, label.offsetHeight, i === next - 1);
+    label.style[i % 2 ? "right" : "left"] = `${(i % 2 ? map.width - x : x) + spot.gap}px`;
+    label.style.top = `${spot.y}px`;
+  });
+}
+
+// Oltin yo'l va shar: hozirgi lahza oldingi va keyingi vaqt orasining qayerida bo'lsa, o'sha yerda.
+function moveBall() {
+  if (!scene) return;
+  const { map, box, ball, from } = scene;
+  ball.hidden = !target;
+  const s = target ? place(target.index, progress(from, target)) : 6;
+  const { x, y } = point(map, s);
+  ball.style.transform = `translate(${x.toFixed(2)}px, ${(y - 7 * map.size).toFixed(2)}px)`;
+  // Xuftondan keyin bugungi yo'l to'la qoladi, yarim tunda bo'shaydi.
+  const night = target && target.date !== drawn ? 6 : 0;
+  box.querySelector(".passed").innerHTML = passedArt(map, LOOKS[look], s) + (night ? passedArt(map, LOOKS[look], night, 1) : "");
 }
 
 function drawMonth(t, days, start) {
@@ -156,6 +214,7 @@ function show(view) {
   for (const button of document.querySelectorAll("nav button")) {
     button.setAttribute("aria-current", button.dataset.view === view);
   }
+  if (view === "today") placeLabels(); // boshqa bo'limda til yoki o'lcham o'zgargan bo'lishi mumkin
   scrollTo(0, 0);
   if (current) slide($(`view-${view}`), Math.sign(step) * 48);
   current = view;
@@ -195,6 +254,38 @@ function dragMenu(nav) {
   nav.addEventListener("click", (e) => { if (performance.now() - late < 400) e.stopPropagation(); }, true);
 }
 
+// Ikki ko'rinish: xaritani yonga surganda (yoki nuqtalar bosilganda) almashadi.
+function changeLook(way) {
+  look = look === "discs" ? "mosques" : "discs";
+  remember("namoz-look", look);
+  document.documentElement.dataset.look = look;
+  draw();
+  slide($("today"), way * innerWidth * 0.6);
+}
+
+function swipeLooks(node) {
+  let from = null, shift = 0;
+  const end = (e) => {
+    if (from === null) return;
+    from = null;
+    node.style.transform = "";
+    if (e.type === "pointerup" && Math.abs(shift) > 50) changeLook(-Math.sign(shift));
+    else if (shift && !calm.matches) node.animate([{ transform: `translateX(${shift}px)` }, { transform: "none" }], { duration: 250, easing: "ease-out" });
+  };
+  node.addEventListener("pointerdown", (e) => {
+    if (e.isPrimary && e.button === 0) { from = e.clientX; shift = 0; }
+  });
+  addEventListener("pointermove", (e) => {
+    if (from === null || !e.isPrimary) return;
+    const moved = e.clientX - from;
+    if (!shift && Math.abs(moved) < 8) return;
+    shift = moved;
+    node.style.transform = `translateX(${shift}px)`;
+  });
+  addEventListener("pointerup", end);
+  addEventListener("pointercancel", end);
+}
+
 function draw() {
   const { date, time } = now();
   const t = data.texts[lang];
@@ -202,11 +293,13 @@ function draw() {
   const days = data.times[r.id];
   drawn = date;
   target = upcoming(days, date, time);
+  scene = null;
   document.documentElement.lang = t.html_lang;
   document.title = r.title[lang];
   $("title").textContent = r.title[lang];
   $("date").textContent = dateText(t, date);
   $("today").replaceChildren(drawToday(t, days[date], date, target));
+  placeLabels();
   $("month-title").textContent = capital(t.month_title);
   $("month").replaceChildren(...drawMonth(t, days, date));
   document.querySelectorAll("nav span").forEach((span, i) => { span.textContent = LABELS[lang][i]; });
@@ -228,7 +321,10 @@ function refresh() {
   const { date, time } = now();
   const passed = target && target.date + target.at <= date + time;
   if ((passed || drawn !== date) && document.activeElement?.tagName !== "SELECT") draw();
-  else if (target && $("left")) $("left").textContent = timeLeft(target);
+  else if (target && $("left")) {
+    $("left").textContent = timeLeft(target);
+    moveBall();
+  }
 }
 
 function tick() {
@@ -250,6 +346,8 @@ async function start() {
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   data = await response.json();
   lang = choose("namoz-lang", "l", data.texts, "cyr");
+  look = choose("namoz-look", "v", LOOKS, "mosques");
+  document.documentElement.dataset.look = look;
   region = choose("namoz-region", "r", data.regions, "toshkent_sh");
   const changed = (e) => {
     e.target.blur();
@@ -260,6 +358,7 @@ async function start() {
     $(id).onchange = (e) => { region = e.target.value; remember("namoz-region", region); changed(e); };
   }
   $("lang").onchange = (e) => { lang = e.target.value; remember("namoz-lang", lang); changed(e); };
+  swipeLooks($("today"));
   dragMenu(document.querySelector("nav"));
   for (const button of document.querySelectorAll("nav button")) button.onclick = () => show(button.dataset.view);
   draw();
@@ -267,6 +366,12 @@ async function start() {
   document.querySelector("nav").hidden = false;
   document.querySelector(".title svg").removeAttribute("hidden");
   tick();
+  let size = `${innerWidth} ${innerHeight}`;
+  addEventListener("resize", () => {
+    if (size === `${innerWidth} ${innerHeight}`) return;
+    size = `${innerWidth} ${innerHeight}`;
+    if (document.activeElement?.tagName !== "SELECT") draw();
+  });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 }
 
