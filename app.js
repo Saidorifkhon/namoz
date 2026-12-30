@@ -97,12 +97,61 @@ function drawMonth(t, days, start) {
   return rows;
 }
 
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+
+// Yangi ekran bosilgan tomondan yumshoq suriladi; shift = 0 bo'lsa faqat xiralikdan chiqadi.
+function slide(node, shift) {
+  if (calm.matches || !node.animate) return;
+  node.animate([{ opacity: 0, transform: `translateX(${shift}px)` }, { opacity: 1, transform: "none" }],
+    { duration: 380, easing: "cubic-bezier(.32,.72,0,1)" });
+}
+
+let current;
 function show(view) {
+  if (view === current) return scrollTo({ top: 0, behavior: "smooth" });
+  const step = VIEWS.indexOf(view) - VIEWS.indexOf(current);
+  document.querySelector("nav").style.setProperty("--i", VIEWS.indexOf(view));
   for (const name of VIEWS) $(`view-${name}`).hidden = name !== view;
   for (const button of document.querySelectorAll("nav button")) {
     button.setAttribute("aria-current", button.dataset.view === view);
   }
   scrollTo(0, 0);
+  if (current) slide($(`view-${view}`), Math.sign(step) * 48);
+  current = view;
+}
+
+// Flot panellaridagidek: belgini barmoq bilan surib ham bo'lim almashadi.
+function dragMenu(nav) {
+  let from = null, moved = false, late = -1e9;
+  const at = (e) => {
+    const box = nav.getBoundingClientRect();
+    return Math.min(2, Math.max(0, (e.clientX - box.left) / box.width * 3 - 0.5));
+  };
+  const end = () => {
+    from = null;
+    nav.classList.remove("held", "drag");
+    nav.style.setProperty("--i", VIEWS.indexOf(current));
+  };
+  nav.addEventListener("pointerdown", (e) => {
+    if (e.isPrimary && e.button === 0) { from = e.clientX; moved = false; nav.classList.add("held"); }
+  });
+  nav.addEventListener("pointermove", (e) => {
+    if (from === null || !e.isPrimary) return;
+    if (!moved && Math.abs(e.clientX - from) > 8) {
+      moved = true;
+      nav.classList.add("drag");
+      nav.setPointerCapture(e.pointerId);
+    }
+    if (moved) nav.style.setProperty("--i", at(e).toFixed(3));
+  });
+  addEventListener("pointerup", (e) => {
+    if (from === null) return;
+    if (moved) { late = performance.now(); show(VIEWS[Math.round(at(e))]); }
+    end();
+  });
+  nav.addEventListener("pointercancel", end);
+  // Surishdan keyin brauzer yuboradigan bosish boshqa bo'limni ochmasin.
+  nav.addEventListener("click", (e) => { if (performance.now() - late < 400) e.stopPropagation(); }, true);
 }
 
 function draw() {
@@ -122,8 +171,11 @@ function draw() {
   $("region-label").textContent = LABELS[lang][3];
   $("lang-label").textContent = LABELS[lang][4];
   $("source").textContent = `${t.source}:`;
-  $("region").replaceChildren(...Object.entries(data.regions).map(([key, item]) =>
-    new Option(item.name[lang], key, false, key === region)));
+  for (const id of ["region", "title-region"]) {
+    $(id).replaceChildren(...Object.entries(data.regions).map(([key, item]) =>
+      new Option(item.name[lang], key, false, key === region)));
+  }
+  $("title-region").setAttribute("aria-label", LABELS[lang][3]);
   $("lang").replaceChildren(...Object.entries(data.texts).map(([key, item]) =>
     new Option(item.lang_name, key, false, key === lang)));
 }
@@ -143,12 +195,21 @@ async function start() {
   data = await response.json();
   lang = choose("namoz-lang", "l", data.texts, "cyr");
   region = choose("namoz-region", "r", data.regions, "toshkent_sh");
-  $("region").onchange = (e) => { region = e.target.value; remember("namoz-region", region); draw(); };
-  $("lang").onchange = (e) => { lang = e.target.value; remember("namoz-lang", lang); draw(); };
+  const changed = (e) => {
+    e.target.blur();
+    draw();
+    slide(document.querySelector("main"), 0);
+  };
+  for (const id of ["region", "title-region"]) {
+    $(id).onchange = (e) => { region = e.target.value; remember("namoz-region", region); changed(e); };
+  }
+  $("lang").onchange = (e) => { lang = e.target.value; remember("namoz-lang", lang); changed(e); };
+  dragMenu(document.querySelector("nav"));
   for (const button of document.querySelectorAll("nav button")) button.onclick = () => show(button.dataset.view);
   draw();
   show("today");
   document.querySelector("nav").hidden = false;
+  document.querySelector(".title svg").removeAttribute("hidden");
   // Daqiqa almashganda keyingi vaqt (yarim tunda sana ham) yangilanadi; ro'yxat ochiq bo'lsa kutadi.
   setInterval(() => {
     const { date, time } = now();
