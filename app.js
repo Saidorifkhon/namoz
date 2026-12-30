@@ -6,14 +6,14 @@ const $ = (id) => document.getElementById(id);
 const FIELDS = [0, 2, 3, 4, 5]; // 30 kunlik jadvalda quyosh yo'q
 const DAYS = 30;
 const VIEWS = ["today", "month", "settings"];
-// Pastki menyu va sozlama yozuvlari: menyu tartibida, keyin hudud, til, "ertaga", qolgan vaqt va ko'rinish.
+// Pastki menyu va sozlama yozuvlari: menyu tartibida, keyin hudud, til, "ertaga", qolgan vaqt, ko'rinish va yo'ldagi bola.
 const LABELS = {
-  uz: ["Bugun", "30 kun", "Sozlama", "Hudud", "Til", "ertaga", "{} qoldi", "Koʻrinish"],
-  cyr: ["Бугун", "30 кун", "Созлама", "Ҳудуд", "Тил", "эртага", "{} қолди", "Кўриниш"],
-  ru: ["Сегодня", "30 дней", "Настройки", "Регион", "Язык", "завтра", "ещё {}", "Вид"],
-  en: ["Today", "30 days", "Settings", "Region", "Language", "tomorrow", "{} left", "Look"],
+  uz: ["Bugun", "30 kun", "Sozlama", "Hudud", "Til", "ertaga", "{} qoldi", "Koʻrinish", "Yoʻlda kim yuradi", "Oʻgʻil bola", "Qiz bola"],
+  cyr: ["Бугун", "30 кун", "Созлама", "Ҳудуд", "Тил", "эртага", "{} қолди", "Кўриниш", "Йўлда ким юради", "Ўғил бола", "Қиз бола"],
+  ru: ["Сегодня", "30 дней", "Настройки", "Регион", "Язык", "завтра", "ещё {}", "Вид", "Кто идёт по дороге", "Мальчик", "Девочка"],
+  en: ["Today", "30 days", "Settings", "Region", "Language", "tomorrow", "{} left", "Look", "Who walks the road", "Boy", "Girl"],
 };
-let data, lang, region, look, drawn, target, scene;
+let data, lang, region, look, walks, drawn, target, scene;
 
 function el(tag, text, className) {
   const node = document.createElement(tag);
@@ -98,6 +98,30 @@ function svg(art, map, className) {
   return node;
 }
 
+// Oy va yulduzlar: har biri kichik alohida qatlam, faqat shaffofligi o'zgaradi.
+function sky(map) {
+  const box = el("div", undefined, "sky"), unit = { width: 24, height: 24 };
+  // Oy kirish yo'li bilan ikkinchi bekat tepasi orasida: sarlavha uzun bo'lsa ham to'silmaydi.
+  const x = map.width * 0.9, road = point(map, 0.2), mosque = point(map, 2);
+  const top = road.y + 20 * road.k, bottom = mosque.y - LOOKS[look].tall[1] * SIZES[1] * map.size;
+  const moon = el("div", undefined, "moonbox");
+  moon.style.left = `${x}px`;
+  moon.style.top = `${(top + bottom) / 2}px`;
+  moon.style.width = moon.style.height = `${Math.min(38, (bottom - top) * 0.6)}px`;
+  moon.append(el("i", undefined, "moonlight"), svg(MOON, unit, "moon"));
+  box.append(moon);
+  STARS.forEach(([x, y, size], i) => {
+    const star = svg(STAR, unit, "spark");
+    star.style.left = `${x * map.width}px`;
+    star.style.top = `${y * map.height}px`;
+    star.style.width = star.style.height = `${size}px`;
+    star.style.animationDuration = `${1.7 + i * 7 % 5 * 0.45}s`;
+    star.style.animationDelay = `${-i * 0.83}s`;
+    box.append(star);
+  });
+  return box;
+}
+
 function drawToday(t, times, date, next) {
   if (!times) return el("p", t.no_day);
   // Xarita sarlavha bilan pastki menyu orasiga moslanadi; juda past ekranda aylantiriladi.
@@ -109,8 +133,11 @@ function drawToday(t, times, date, next) {
   const nextIndex = next ? next.index : -1;
   const passed = (i) => !next || next.date !== date || i < nextIndex;
   const glow = el("div", undefined, "glow"), ball = el("div", undefined, "ball");
+  const child = el("div", undefined, "child"); // aylanish shu yerda: .ball siljishi aks etmasin
+  child.append(el("i", undefined, "lamp"), ...WALKERS[walks].map(([name, art]) => svg(art, { width: 32, height: 42 }, name)));
+  ball.append(child);
   const stops = times.map((_, i) => stopArt(map, LOOKS[look], i, i === nextIndex, passed(i))).join("");
-  box.append(svg(groundArt(map, LOOKS[look]), map, "ground"), svg("", map, "passed"), glow, svg(stops, map, "stops"));
+  box.append(sky(map), svg(groundArt(map, LOOKS[look]), map, "ground"), svg("", map, "passed"), glow, svg(stops, map, "stops"));
   times.forEach((at, i) => {
     const isNext = i === nextIndex;
     const { x, y } = point(map, i + 1);
@@ -156,7 +183,7 @@ function placeLabels() {
   });
 }
 
-// Oltin yo'l va shar: hozirgi lahza oldingi va keyingi vaqt orasining qayerida bo'lsa, o'sha yerda.
+// Oltin yo'l va bola: hozirgi lahza oldingi va keyingi vaqt orasining qayerida bo'lsa, o'sha yerda.
 function moveBall() {
   if (!scene) return;
   const { map, box, ball, from } = scene;
@@ -164,6 +191,7 @@ function moveBall() {
   const s = target ? place(target.index, progress(from, target)) : 6;
   const { x, y } = point(map, s);
   ball.style.transform = `translate(${x.toFixed(2)}px, ${(y - 7 * map.size).toFixed(2)}px)`;
+  if (target) ball.classList.toggle("left-way", map.xs[target.index + 1] < map.xs[target.index]);
   // Xuftondan keyin bugungi yo'l to'la qoladi, yarim tunda bo'shaydi.
   const night = target && target.date !== drawn ? 6 : 0;
   box.querySelector(".passed").innerHTML = passedArt(map, LOOKS[look], s) + (night ? passedArt(map, LOOKS[look], night, 1) : "");
@@ -305,6 +333,9 @@ function draw() {
   document.querySelectorAll("nav span").forEach((span, i) => { span.textContent = LABELS[lang][i]; });
   $("region-label").textContent = LABELS[lang][3];
   $("lang-label").textContent = LABELS[lang][4];
+  $("walker-label").textContent = LABELS[lang][8];
+  $("walker").replaceChildren(...Object.keys(WALKERS).map((key, i) =>
+    new Option(`${["👦", "👧"][i]} ${LABELS[lang][9 + i]}`, key, false, key === walks)));
   $("source").textContent = `${t.source}:`;
   for (const id of ["region", "title-region"]) {
     $(id).replaceChildren(...Object.entries(data.regions).map(([key, item]) =>
@@ -347,6 +378,7 @@ async function start() {
   data = await response.json();
   lang = choose("namoz-lang", "l", data.texts, "cyr");
   look = choose("namoz-look", "v", LOOKS, "mosques");
+  walks = choose("namoz-walker", "w", WALKERS, "boy");
   document.documentElement.dataset.look = look;
   region = choose("namoz-region", "r", data.regions, "toshkent_sh");
   const changed = (e) => {
@@ -358,6 +390,7 @@ async function start() {
     $(id).onchange = (e) => { region = e.target.value; remember("namoz-region", region); changed(e); };
   }
   $("lang").onchange = (e) => { lang = e.target.value; remember("namoz-lang", lang); changed(e); };
+  $("walker").onchange = (e) => { walks = e.target.value; remember("namoz-walker", walks); changed(e); };
   swipeLooks($("today"));
   dragMenu(document.querySelector("nav"));
   for (const button of document.querySelectorAll("nav button")) button.onclick = () => show(button.dataset.view);

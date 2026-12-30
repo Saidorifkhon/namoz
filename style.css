@@ -42,7 +42,24 @@ select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .ring{fill:none;stroke:var(--ring)}
 .glow{position:absolute;margin:0;border-radius:50%;translate:-50% -50%;background:radial-gradient(closest-side,var(--glow),transparent);opacity:.35;will-change:opacity;animation:glow 2.4s ease-in-out infinite alternate}
 @keyframes glow{to{opacity:1}}
-.ball{position:absolute;left:-10px;top:-10px;width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,var(--ball,#ffe6a6) 50%,var(--ball-dark,#b07a1c));box-shadow:0 0 16px 5px var(--glow),0 7px 5px -2px rgba(0,0,0,.4)}
+.ball{position:absolute;left:-16px;top:-33px;width:32px;height:42px}
+.child{position:absolute;inset:0}
+.left-way .child{scale:-1 1}
+.ball::before{content:"";position:absolute;left:5px;bottom:-1px;width:24px;height:7px;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.6),transparent)}
+.lamp{position:absolute;left:0;top:8px;width:46px;height:46px;border-radius:50%;background:radial-gradient(closest-side,var(--glow),transparent)}
+.map .leg,.map .arm{animation:step .55s ease-in-out infinite alternate}
+.map .leg{transform-origin:50% 69%;--from:24deg;--to:-24deg}
+.map .leg.far{--from:-24deg;--to:24deg}
+.map .arm{transform-origin:50% 45%;--from:-7deg;--to:7deg}
+.map .arm.far{--from:26deg;--to:-20deg}
+@keyframes step{from{transform:rotate(var(--from))}to{transform:rotate(var(--to))}}
+/* Osmon faqat tungi ko'rinishda. */
+.sky{display:none;pointer-events:none}
+@media(prefers-color-scheme:dark){.sky{display:block}}
+.map .spark{inset:auto;translate:-50% -50%;will-change:opacity;animation:spark 2s ease-in-out infinite alternate}
+@keyframes spark{from{opacity:.12}to{opacity:1}}
+.moonbox{position:absolute;translate:-50% -50%}
+.moonlight{position:absolute;inset:-75%;border-radius:50%;background:radial-gradient(closest-side,rgba(255,232,170,.5),transparent);will-change:opacity;animation:glow 3s ease-in-out infinite alternate}
 .dots{position:absolute;top:calc(100% + 8px);right:12px;display:flex;gap:7px;padding:16px 10px;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .dots i{width:7px;height:7px;border-radius:50%;background:var(--dim);opacity:.45}
 .dots .on{background:var(--accent);opacity:1}
@@ -79,4 +96,4 @@ nav button[aria-current="true"]{color:var(--accent)}
 nav button:focus-visible{outline:2px solid var(--accent)}
 nav svg{display:block;width:22px;height:22px;margin:0 auto 2px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
 @media(max-width:340px){.k{font-size:13px}.v{font-size:21px}.next .v{font-size:27px}.next .k,.left{font-size:13px}table{font-size:13px}}
-@media(prefers-reduced-motion:reduce){nav .lens,nav button,.title svg{transition:none}.glow{animation:none;opacity:.75}}
+@media(prefers-reduced-motion:reduce){nav .lens,nav button,.title svg{transition:none}.glow,.moonlight,.map .spark{animation:none;opacity:.75}.map .leg,.map .arm{animation:none;transform:rotate(calc(var(--from)*.6))}}

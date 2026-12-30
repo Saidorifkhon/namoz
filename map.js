@@ -1,13 +1,13 @@
 "use strict";
 // "Bugun" ekrani: olti vaqt zigzag yo'ldagi oltita bekat. Ikki ko'rinish bor (LOOKS):
 // tilla yo'lda har vaqtning o'z binosi, yoki ko'k yo'lda silliq doiralar.
-// Rasm faqat bir marta chiziladi; har soniyada faqat yo'lning oltin qismi va shar siljiydi.
+// Rasm faqat bir marta chiziladi; har soniyada faqat yo'lning oltin qismi va bola siljiydi.
 // Hududga xos matnlar bu yerga HTML bo'lib kirmaydi: ular el() orqali yoziladi (app.js).
 
 const STEPS = [92, 104, 105, 108, 112, 115]; // kirish yo'li va bekatlar orasi
 const SIZES = [0.82, 0.86, 0.9, 0.97, 1.02, 0.98];
 const HEIGHT = 676; // masshtab 1 bo'lgandagi balandlik
-// Shar bekat ustini yopmasin: oraliqning ko'rinib turgan qismi (birinchisi - tepadan kirish yo'li).
+// Bola bekat ustini yopmasin: oraliqning ko'rinib turgan qismi (birinchisi - tepadan kirish yo'li).
 const VISIBLE = [[0.3, 0.76], [0.2, 0.78], [0.2, 0.78], [0.2, 0.78], [0.2, 0.78], [0.2, 0.78]];
 
 // Keyingi bekat yozuvi uch qatorli: uning ikki yonidagi oraliq kengroq, qolganlari torroq.
@@ -61,7 +61,7 @@ function labelSpot(map, look, i, start, w, h, ball) {
       const p = point(map, s), off = (p.x - x) * way;
       if (off < gap - 6 || off > gap + w + 6) continue;
       if (n < 50) above = Math.max(above, p.y + 20 * p.k);
-      else below = Math.min(below, p.y - (ball ? 19 : 10 * p.k)); // shar yo'ldan baland turadi
+      else below = Math.min(below, p.y - (ball ? 42 : 10 * p.k)); // bola yo'ldan baland turadi
     }
     const { y } = point(map, i + 1);
     above = Math.max(above, y - 60 * map.u);
@@ -409,6 +409,37 @@ function groundArt(map, look) {
     + `<path d="${road(map, 0, 6, 15, 10)}${road(map, 0, 6, 15, 5)}" fill="${look.side}"/>`
     + `<path d="${road(map, 0, 6, 15)}" fill="url(#stone)" stroke="${look.edge}" stroke-opacity=".6" stroke-width=".8"/>`;
 }
+
+// Miltillovchi yulduzlar: [eniga ulush, balandlik (xarita bo'yiga ulush), kattalik].
+const STARS = [[0.74, -0.03, 12], [0.5, -0.01, 8], [0.33, 0.02, 11], [0.06, 0.04, 9], [0.56, 0.06, 13], [0.93, -0.045, 9], [0.7, 0.13, 8], [0.95, 0.19, 12],
+  [0.04, 0.21, 11], [0.36, 0.29, 8], [0.12, 0.33, 9], [0.93, 0.44, 10], [0.6, 0.4, 8], [0.05, 0.56, 9], [0.95, 0.62, 8]];
+const STAR = '<path d="M12 0C12.6 8.6 15.4 11.4 24 12C15.4 12.6 12.6 15.4 12 24C11.4 15.4 8.6 12.6 0 12C8.6 11.4 11.4 8.6 12 0Z" fill="#fff"/>';
+const MOON = '<defs><linearGradient id="moon" x2="1" y2="1"><stop stop-color="#fffdf0"/><stop offset="1" stop-color="#f1cd7c"/></linearGradient></defs>'
+  + '<path d="M15.5 2.2A10 10 0 1 0 21.8 15.6A8.4 8.4 0 0 1 15.5 2.2Z" fill="url(#moon)"/>';
+
+// Yo'lda yuradigan bola (sozlamada tanlanadi), o'ngga qarab: yuzi chizilmaydi.
+// Oyoq-qo'llari alohida qatlam, ularni style.css tebratadi. Qo'lida fonus.
+const limb = (d, color, width) => `<path d="${d}" stroke="${color}" stroke-width="${width}" stroke-linecap="round" fill="none"/>`;
+const walker = ({ sleeve, sleeveFar, leg, legFar, body }) => [
+  ["arm far", limb("M16 19L12.5 27", sleeveFar, 3.2)],
+  ["leg far", limb("M15.6 29V38", legFar, 3.4) + limb("M14.6 39.6h4.4", "#3a2412", 2.6)],
+  ["leg", limb("M16.4 29V38", leg, 3.6) + limb("M15.4 39.6h4.6", "#5a3619", 2.6)],
+  ["torso", body],
+  ["arm", limb("M16 19L22 25", sleeve, 3.4) + '<circle cx="22.6" cy="25.4" r="1.6" fill="#f0c39a"/><path d="M22.6 25.6v2.4" stroke="#b98a35"/>'
+    + '<path d="M20.6 28.2h4l.9 5.6h-5.8z" fill="#ffdf8a" stroke="#a87a26" stroke-width=".9"/>'],
+];
+const WALKERS = {
+  // Do'ppi, oq ko'ylak, yashil nimcha.
+  boy: walker({ sleeve: "#fffaf0", sleeveFar: "#cfc4ad", leg: "#7d7260", legFar: "#5c5344",
+    body: '<path d="M13 16Q16 14.4 19 16L21 31.5Q16 33.4 11 31.5Z" fill="#fffaf0" stroke="#b9a888" stroke-width=".5"/><path d="M12.8 16.2Q16 14.6 19.2 16.2L19.9 25.4Q16 26.6 12 25.4Z" fill="#1f8a58"/>'
+      + '<path d="M18 15.4L18.6 25.7" stroke="#f0c463" stroke-width=".9"/><circle cx="16.4" cy="9.8" r="5.6" fill="#f0c39a"/><path d="M11 10.8Q10.6 6.4 13 6.4H17Q14.6 8.4 14.8 11.8Q13 14 11 10.8Z" fill="#33200f"/>'
+      + '<circle cx="14.9" cy="10.8" r="1.2" fill="#e0aa7e"/><path d="M10.9 7.6L12 3.1Q16.4 1.1 20.6 3.1L21.9 7.6Q16.4 5.6 10.9 7.6Z" fill="#17352a"/><path d="M12.6 6.2l1.3-2 1.3 1.6 1.3-1.9 1.3 1.9 1.3-1.6 1.2 2" fill="none" stroke="#fff" stroke-width=".8"/>' }),
+  // Pushti ro'mol, uzun ko'ylak.
+  girl: walker({ sleeve: "#b06fd0", sleeveFar: "#6d3f88", leg: "#f3e6f5", legFar: "#c9b4cf",
+    body: '<path d="M13.2 16Q16 14.6 18.8 16L22.8 34.6Q16 37 9.2 34.6Z" fill="#9a56bd" stroke="#6d3f88" stroke-width=".5"/><path d="M9.6 33L9.2 34.6Q16 37 22.8 34.6L22.4 33Q16 35.2 9.6 33Z" fill="#f0c463"/>'
+      + '<path d="M16.6 3.4C10.8 3.2 9.8 8 10.4 12Q10.8 16.6 9.6 21Q14.6 23.4 19.6 20.6Q19.6 17.6 20.6 15.4C23 12.6 22.6 3.8 16.6 3.4Z" fill="#ffb3cc"/><path d="M10.4 12Q10.8 16.6 9.6 21Q11.6 22 13.4 22Q14 17 12.6 12Z" fill="#e58aad"/>'
+      + '<path d="M17.4 5.6C21.4 5.8 22.4 9.6 21.4 12.4Q20 15 17.8 14.4Q15.4 9.8 17.4 5.6Z" fill="#f0c39a"/>' }),
+};
 
 function stopArt(map, look, i, next, past) {
   const { x, y } = point(map, i + 1);
