@@ -6,14 +6,14 @@ const $ = (id) => document.getElementById(id);
 const FIELDS = [0, 2, 3, 4, 5]; // 30 kunlik jadvalda quyosh yo'q
 const DAYS = 30;
 const VIEWS = ["today", "month", "settings"];
-// Pastki menyu va sozlama yozuvlari: menyu tartibida, keyin hudud va til.
+// Pastki menyu va sozlama yozuvlari: menyu tartibida, keyin hudud, til va "ertaga".
 const LABELS = {
-  uz: ["Bugun", "30 kun", "Sozlama", "Hudud", "Til"],
-  cyr: ["Бугун", "30 кун", "Созлама", "Ҳудуд", "Тил"],
-  ru: ["Сегодня", "30 дней", "Настройки", "Регион", "Язык"],
-  en: ["Today", "30 days", "Settings", "Region", "Language"],
+  uz: ["Bugun", "30 kun", "Sozlama", "Hudud", "Til", "ertaga"],
+  cyr: ["Бугун", "30 кун", "Созлама", "Ҳудуд", "Тил", "эртага"],
+  ru: ["Сегодня", "30 дней", "Настройки", "Регион", "Язык", "завтра"],
+  en: ["Today", "30 days", "Settings", "Region", "Language", "tomorrow"],
 };
-let data, lang, region, drawn;
+let data, lang, region, drawn, target;
 
 function el(tag, text, className) {
   const node = document.createElement(tag);
@@ -57,14 +57,38 @@ function dateText(t, date) {
 
 const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
-function drawToday(t, times, time) {
+// Hali kirmagan eng yaqin vaqt; xuftondan keyin bu ertangi bomdod.
+function upcoming(days, date, time) {
+  const index = days[date] ? days[date].findIndex((at) => at > time) : -1;
+  if (index >= 0) return { index, date, at: days[date][index] };
+  const tomorrow = addDays(date, 1);
+  return days[date] && days[tomorrow] ? { index: 0, date: tomorrow, at: days[tomorrow][0] } : null;
+}
+
+// Qolgan vaqt soat:daqiqa:soniya ko'rinishida, telefon mintaqasidan qat'i nazar.
+function timeLeft({ date, at }) {
+  const left = Math.max(0, Math.ceil((Date.parse(`${date}T${at}:00+05:00`) - Date.now()) / 1000));
+  return [left / 3600, left / 60 % 60, left % 60]
+    .map((n, i) => String(Math.floor(n)).padStart(i ? 2 : 1, "0")).join(":");
+}
+
+function drawToday(t, times, date, next) {
   if (!times) return el("p", t.no_day);
-  const next = times.findIndex((at) => at > time);
   const tiles = el("div", undefined, "tiles");
   times.forEach((at, i) => {
-    const tile = el("div", undefined, i === next ? "tile next" : "tile");
-    if (i === next) tile.setAttribute("aria-current", "time");
-    tile.append(el("div", t.prayers[i], "k"), el("div", at, "v"));
+    const tile = el("div", undefined, "tile");
+    const name = el("div", undefined, "k");
+    const value = el("div", at, "v");
+    name.append(el("span", t.prayers[i]));
+    if (i === next?.index) {
+      tile.className = "tile next";
+      tile.setAttribute("aria-current", "time");
+      const left = el("span", timeLeft(next), "left");
+      left.id = "left";
+      name.append(left);
+      if (next.date !== date) value.replaceChildren(next.at, " ", el("small", LABELS[lang][5]));
+    }
+    tile.append(name, value);
     tiles.append(tile);
   });
   return tiles;
@@ -156,15 +180,16 @@ function dragMenu(nav) {
 
 function draw() {
   const { date, time } = now();
-  drawn = date + time;
   const t = data.texts[lang];
   const r = data.regions[region];
   const days = data.times[r.id];
+  drawn = date;
+  target = upcoming(days, date, time);
   document.documentElement.lang = t.html_lang;
   document.title = r.title[lang];
   $("title").textContent = r.title[lang];
   $("date").textContent = dateText(t, date);
-  $("today").replaceChildren(drawToday(t, days[date], time));
+  $("today").replaceChildren(drawToday(t, days[date], date, target));
   $("month-title").textContent = capital(t.month_title);
   $("month").replaceChildren(...drawMonth(t, days, date));
   document.querySelectorAll("nav span").forEach((span, i) => { span.textContent = LABELS[lang][i]; });
@@ -178,6 +203,20 @@ function draw() {
   $("title-region").setAttribute("aria-label", LABELS[lang][3]);
   $("lang").replaceChildren(...Object.entries(data.texts).map(([key, item]) =>
     new Option(item.lang_name, key, false, key === lang)));
+}
+
+// Vaqt kirganda yoki sana almashganda ekran qayta chiziladi (ro'yxat ochiq bo'lsa kutadi),
+// qolgan paytda faqat hisoblagich yangilanadi: aks holda yorug'lik har safar boshidan boshlanardi.
+function refresh() {
+  const { date, time } = now();
+  const passed = target && target.date + target.at <= date + time;
+  if ((passed || drawn !== date) && document.activeElement?.tagName !== "SELECT") draw();
+  else if (target && $("left")) $("left").textContent = timeLeft(target);
+}
+
+function tick() {
+  refresh();
+  setTimeout(tick, 1000 - Date.now() % 1000);
 }
 
 function choose(key, name, allowed, fallback) {
@@ -210,11 +249,8 @@ async function start() {
   show("today");
   document.querySelector("nav").hidden = false;
   document.querySelector(".title svg").removeAttribute("hidden");
-  // Daqiqa almashganda keyingi vaqt (yarim tunda sana ham) yangilanadi; ro'yxat ochiq bo'lsa kutadi.
-  setInterval(() => {
-    const { date, time } = now();
-    if (drawn !== date + time && document.activeElement?.tagName !== "SELECT") draw();
-  }, 5000);
+  tick();
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 }
 
 start().catch(() => {
