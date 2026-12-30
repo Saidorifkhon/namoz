@@ -65,9 +65,26 @@ function upcoming(days, date, time) {
   return days[date] && days[tomorrow] ? { index: 0, date: tomorrow, at: days[tomorrow][0] } : null;
 }
 
+// Keyingi vaqtdan oldingisi; bomdoddan oldin bu kechagi xufton. Kechagi kun faylda
+// bo'lmasa bugungi xufton vaqti olinadi (farqi bir-ikki daqiqa).
+function previous(days, date, next) {
+  if (next.date !== date) return { index: 5, date, at: days[date][5] };
+  if (next.index) return { index: next.index - 1, date, at: days[date][next.index - 1] };
+  const yesterday = addDays(date, -1);
+  return { index: 5, date: yesterday, at: (days[yesterday] || days[date])[5] };
+}
+
+// Toshkent vaqtidagi lahza, millisekundda.
+const moment = ({ date, at }) => Date.parse(`${date}T${at}:00+05:00`);
+
+// Ikki vaqt orasining qancha qismi o'tgani: 0 dan 1 gacha.
+function progress(from, to) {
+  return Math.min(1, Math.max(0, (Date.now() - moment(from)) / (moment(to) - moment(from))));
+}
+
 // Qolgan vaqt soat:daqiqa:soniya ko'rinishida, telefon mintaqasidan qat'i nazar.
-function timeLeft({ date, at }) {
-  const left = Math.max(0, Math.ceil((Date.parse(`${date}T${at}:00+05:00`) - Date.now()) / 1000));
+function timeLeft(next) {
+  const left = Math.max(0, Math.ceil((moment(next) - Date.now()) / 1000));
   return [left / 3600, left / 60 % 60, left % 60]
     .map((n, i) => String(Math.floor(n)).padStart(i ? 2 : 1, "0")).join(":");
 }
