@@ -112,7 +112,7 @@ function draw() {
 
 function choose(key, name, allowed, fallback) {
   const asked = new URLSearchParams(location.search).get(name);
-  const value = [asked, remembered(key), fallback].find((v) => v && Object.hasOwn(allowed, v));
+  const value = [asked, remembered(key), fallback].find((v) => v && Object.keys(allowed).includes(v));
   if (value === asked) remember(key, value);
   return value;
 }

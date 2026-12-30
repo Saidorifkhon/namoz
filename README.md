@@ -5,5 +5,5 @@
 
 Vaqtlar manbasi: [islom.uz](https://islom.uz/taqvim).
 
-Sahifa hech narsa yubormaydi. Tanlangan hudud va til faqat brauzerda saqlanadi.
+Foydalanuvchi ma'lumoti yig'ilmaydi. Tanlangan hudud va til faqat brauzerda saqlanadi.
 `times.json` avtomatik yaratiladi, qo'lda o'zgartirilmaydi.
