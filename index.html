@@ -14,15 +14,19 @@
 <main>
 <h1 id="title"></h1>
 <p id="date"></p>
-<div class="pick">
-<select id="region" aria-label="Hudud"></select>
-<select id="lang" aria-label="Til"></select>
-</div>
-<div id="today"></div>
-<h2 id="month-title"></h2>
-<table id="month"></table>
+<section id="view-today"><div id="today"></div></section>
+<section id="view-month" hidden><h2 id="month-title"></h2><table id="month"></table></section>
+<section id="view-settings" hidden>
+<label for="region" id="region-label"></label><select id="region"></select>
+<label for="lang" id="lang-label"></label><select id="lang"></select>
+</section>
 <p class="source"><span id="source"></span> <a href="https://islom.uz/taqvim" rel="noopener">islom.uz</a></p>
 </main>
+<nav hidden>
+<button data-view="today"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span></span></button>
+<button data-view="month"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/></svg><span></span></button>
+<button data-view="settings"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg><span></span></button>
+</nav>
 <script src="app.js"></script>
 </body>
 </html>

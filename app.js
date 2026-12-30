@@ -5,6 +5,14 @@
 const $ = (id) => document.getElementById(id);
 const FIELDS = [0, 2, 3, 4, 5]; // 30 kunlik jadvalda quyosh yo'q
 const DAYS = 30;
+const VIEWS = ["today", "month", "settings"];
+// Pastki menyu va sozlama yozuvlari: menyu tartibida, keyin hudud va til.
+const LABELS = {
+  uz: ["Bugun", "30 kun", "Sozlama", "Hudud", "Til"],
+  cyr: ["Бугун", "30 кун", "Созлама", "Ҳудуд", "Тил"],
+  ru: ["Сегодня", "30 дней", "Настройки", "Регион", "Язык"],
+  en: ["Today", "30 days", "Settings", "Region", "Language"],
+};
 let data, lang, region, drawn;
 
 function el(tag, text, className) {
@@ -89,6 +97,14 @@ function drawMonth(t, days, start) {
   return rows;
 }
 
+function show(view) {
+  for (const name of VIEWS) $(`view-${name}`).hidden = name !== view;
+  for (const button of document.querySelectorAll("nav button")) {
+    button.setAttribute("aria-current", button.dataset.view === view);
+  }
+  scrollTo(0, 0);
+}
+
 function draw() {
   const { date, time } = now();
   drawn = date + time;
@@ -102,6 +118,9 @@ function draw() {
   $("today").replaceChildren(drawToday(t, days[date], time));
   $("month-title").textContent = capital(t.month_title);
   $("month").replaceChildren(...drawMonth(t, days, date));
+  document.querySelectorAll("nav span").forEach((span, i) => { span.textContent = LABELS[lang][i]; });
+  $("region-label").textContent = LABELS[lang][3];
+  $("lang-label").textContent = LABELS[lang][4];
   $("source").textContent = `${t.source}:`;
   $("region").replaceChildren(...Object.entries(data.regions).map(([key, item]) =>
     new Option(item.name[lang], key, false, key === region)));
@@ -126,8 +145,11 @@ async function start() {
   region = choose("namoz-region", "r", data.regions, "toshkent_sh");
   $("region").onchange = (e) => { region = e.target.value; remember("namoz-region", region); draw(); };
   $("lang").onchange = (e) => { lang = e.target.value; remember("namoz-lang", lang); draw(); };
+  for (const button of document.querySelectorAll("nav button")) button.onclick = () => show(button.dataset.view);
   draw();
-  // Daqiqa almashganda strelka (yarim tunda sana ham) yangilanadi; ro'yxat ochiq bo'lsa kutadi.
+  show("today");
+  document.querySelector("nav").hidden = false;
+  // Daqiqa almashganda keyingi vaqt (yarim tunda sana ham) yangilanadi; ro'yxat ochiq bo'lsa kutadi.
   setInterval(() => {
     const { date, time } = now();
     if (drawn !== date + time && document.activeElement?.tagName !== "SELECT") draw();
