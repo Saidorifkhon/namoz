@@ -15,11 +15,11 @@ h2{margin:28px 4px 8px;font-size:19px;font-weight:700;letter-spacing:-.015em}
 p{margin:6px 0 16px;color:var(--dim);font-size:15px}
 .tile,.card,select{background:var(--surf);border:1px solid var(--edge);box-shadow:var(--shadow)}
 .tile,.card{border-radius:24px}
-.pick{display:grid;grid-template-columns:3fr 2fr;gap:10px;margin-bottom:14px}
+.pick{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:10px;margin-bottom:14px}
 select{appearance:none;-webkit-appearance:none;width:100%;min-height:44px;padding:0 16px;border-radius:999px;color:var(--text);font:inherit;font-size:16px;text-overflow:ellipsis}
 option{background:var(--opt);color:var(--text)}
 select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tiles{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .tile{padding:14px 18px}
 .tile.next{border-color:var(--accent);background-color:var(--accent-soft)}
 .k{color:var(--dim);font-size:13px;font-weight:600}
@@ -33,3 +33,4 @@ th,td{padding:8px 1px;border-top:.5px solid var(--line);font-weight:400}
 td:first-child{color:var(--dim)}
 .source{margin:20px 4px 0}
 a{color:var(--accent)}
+@media(max-width:340px){.tile{padding:12px 14px}.v{font-size:24px}table{font-size:13px}.card{padding:8px 10px 12px}}
