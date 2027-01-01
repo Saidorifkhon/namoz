@@ -77,6 +77,7 @@ table{width:100%;border-collapse:separate;border-spacing:0;font-size:15px;text-a
 th,td{padding:8px 1px;font-weight:400}
 tr:not(.today,.head,.name)+tr:not(.name) td{border-top:1px solid var(--line)}
 td{color:var(--soft)}
+td small{display:block;color:var(--accent);font-size:11px;line-height:1.2}
 .head th{color:var(--dim);font-size:12px;font-weight:500}
 .name th{padding-top:14px;color:var(--accent);font-weight:600;text-align:left}
 td:first-child{color:var(--dim);font-size:13px}

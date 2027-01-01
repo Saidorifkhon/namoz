@@ -55,6 +55,9 @@ function dateText(t, date) {
     .replace("{weekday}", t.weekdays[(d.getUTCDay() + 6) % 7]);
 }
 
+// Juma kuni peshin (2) o'rnida juma namozi, vaqti o'sha. Nomi times.json da bo'lmasa bo'sh.
+const juma = (t, date, field) => (field === 2 && new Date(date).getUTCDay() === 5 && t.juma) || "";
+
 const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 // Hali kirmagan eng yaqin vaqt; xuftondan keyin bu ertangi bomdod.
@@ -142,7 +145,7 @@ function drawToday(t, times, date, next) {
     const isNext = i === nextIndex;
     const { x, y } = point(map, i + 1);
     const label = el("div", undefined, `stop${isNext ? " next" : passed(i) ? " past" : ""}`);
-    const name = el("div", t.prayers[i], "k");
+    const name = el("div", juma(t, date, i) || t.prayers[i], "k");
     label.append(name, el("div", isNext ? next.at : at, "v"));
     if (isNext) {
       label.setAttribute("aria-current", "time");
@@ -213,8 +216,13 @@ function drawMonth(t, days, start) {
     }
     const row = el("tr", undefined, i ? undefined : "today");
     row.append(el("td", day));
-    if (days[date]) row.append(...FIELDS.map((f) => el("td", days[date][f])));
-    else {
+    if (days[date]) {
+      row.append(...FIELDS.map((f) => {
+        const cell = el("td", days[date][f]), name = juma(t, date, f);
+        if (name) cell.append(el("small", name));
+        return cell;
+      }));
+    } else {
       const cell = el("td", t.no_data);
       cell.colSpan = 5;
       row.append(cell);
